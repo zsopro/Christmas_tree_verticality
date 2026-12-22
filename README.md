@@ -74,3 +74,8 @@ A kamera és a mérés JavaScript-funkciói változatlanok maradtak. A reszponz�
 - [ ] Valós telefonos két tengelyes szenzorpróba: függőleges és vízszintes mozgatás.
 
 A forráskód GitHubon ellenőrizhető; a valós eszközös és böngészős megjelenítési tesztet még nem tekintem lefutottnak.
+
+
+## Szenzorstabilizálás és kalibrálás
+
+A DeviceOrientation eseményekből számított dőlési szögek időállandós exponenciális simítást kapnak (0,48 s), a 0,25° alatti maradék kilengések nullázódnak. A kalibrálás az utolsó 0,9 másodperc legalább öt mintájából körkörös átlaggal rögzíti a telefon pillanatnyi helyzetét nullpontként; 1,2° feletti mintaszórásnál a kalibrálást elutasítja. A szenzorértékek a kalibrált nullponthoz képest jelennek meg. A fizikai készülékeken végzett ellenőrzés továbbra is szükséges, mert a böngészők és készülékek szenzorkimenete eltérhet.
