@@ -46,10 +46,10 @@ A kamera stream kizárólag a böngészőben jelenik meg; a prototípus nem töl
 
 A felület a `assets/fenyoor-emblem.svg` emblémát és az `assets/fenyoor-banner.svg` széles fejlécillusztrációt használja. Ezek a referencia arculat alapján készített, önálló vektoros grafikák.
 
-- **Asztali nézet (801 px felett):** széles fejlécillusztráció, kétoszlopos munkaterület; bal oldalon a nagy kamerakép, jobb oldalon a mérési eredmény panel.
-- **Tablet és mobil (800 px alatt):** egyoszlopos, függőleges elrendezés; a kamera és a mérési vezérlők egymás alatt jelennek meg.
-- **Kis mobil (480 px alatt):** kompakt fejléc, egymás alá rendezett kamera-akciógombok és egyszerűsített mérési kártyák.
-- **Nagyon keskeny kijelző (350 px alatt):** a mérési tengelyek is egymás alá törnek.
+- **Minden kijelzőn:** egyoszlopos, kamera-központú munkaterület; a kamerakép teljes rendelkezésre álló szélességet kap, a mérési eredmény alatta jelenik meg.
+- **Asztali nézet:** magas, nagy kamerafelület; a mérési panel széles, jól olvasható két tengelyes eredményt mutat.
+- **Mobil:** a kamerakép a képernyő legnagyobb eleme, a kezelőgombok alatta következnek.
+- **Kis mobil:** az eredménykártyák és a kezelőgombok keskeny kijelzőre törnek.
 
 A kamera és a mérés JavaScript-funkciói változatlanok maradtak. A reszponzív módosítások a HTML-szerkezetre és a CSS-elrendezésre korlátozódnak.
 
@@ -61,6 +61,8 @@ A kamera és a mérés JavaScript-funkciói változatlanok maradtak. A reszponz�
 - [x] A meglévő kamera- és mérési vezérlők azonosítói megmaradtak.
 - [ ] Valós mobiltelefonos kamerateszt.
 - [ ] Asztali böngészős vizuális ellenőrzés.
+- [x] JavaScript szintaktikai ellenőrzés.
 - [ ] Szenzorengedélyezés és mérési folyamat regressziós tesztje.
+- [ ] Valós telefonos két tengelyes szenzorpróba: függőleges és vízszintes mozgatás.
 
 A forráskód GitHubon ellenőrizhető; a valós eszközös és böngészős megjelenítési tesztet még nem tekintem lefutottnak.
