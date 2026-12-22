@@ -67,3 +67,20 @@ footer{padding-bottom:8px}
  .axis-results{border-left:0;border-top:1px solid #ffffff18;padding:12px 0 0}
  .hero-art{aspect-ratio:2.1/1}
 }
+
+/* Camera-first workspace */
+.app-shell{width:min(1180px,100%);display:flex;flex-direction:column;padding:0 clamp(12px,2.4vw,30px) 36px}
+.topbar,.hero-art,.intro,.camera-card,.measurement-panel,.howto,footer{width:100%;max-width:none}
+.hero-art{aspect-ratio:3.7/1;max-height:210px}
+.intro{padding:16px 0 18px}
+.camera-card{order:0;padding:clamp(7px,1vw,12px);border-radius:22px}
+.camera-stage{height:clamp(540px,76svh,900px);min-height:520px}
+.camera-stage video{object-fit:contain;background:#020b08}
+.measurement-panel{margin-top:18px;position:static;padding:clamp(18px,2.5vw,30px)}
+.result-grid{grid-template-columns:minmax(0,1fr) minmax(260px,.8fr);gap:30px}
+.axis-results{border-left:1px solid #ffffff20;border-top:0;padding:0 0 0 24px;display:block}
+.axis-note{grid-column:auto}
+.result-number{font-size:clamp(60px,7vw,92px)}
+@media(min-width:1000px){.camera-stage{height:min(78svh,900px);min-height:620px}}
+@media(max-width:800px){.app-shell{display:flex;width:100%;padding:0 12px 26px}.camera-stage{height:clamp(460px,68svh,760px);min-height:460px}.result-grid{grid-template-columns:1fr 1fr;gap:14px}.axis-results{border-left:1px solid #ffffff20;border-top:0;padding:0 0 0 14px;display:block}}
+@media(max-width:480px){.hero-art{aspect-ratio:2.8/1;max-height:150px}.camera-stage{height:clamp(470px,68svh,720px);min-height:470px}.camera-actions{display:grid;grid-template-columns:1fr}.result-grid{grid-template-columns:1fr}.axis-results{border-left:0;border-top:1px solid #ffffff20;padding:14px 0 0;display:grid;grid-template-columns:1fr 1fr}.axis-note{grid-column:1/-1}}
