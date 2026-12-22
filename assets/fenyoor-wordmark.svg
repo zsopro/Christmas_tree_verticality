@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 120" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 375 120" role="img" aria-labelledby="title desc">
 <title id="title">FenyőŐr</title><desc id="desc">A FenyőŐr szólogóban a két ő betű összevont, karácsonyfát rejtő Ő-forma, két arany gömbékezettel.</desc>
 <defs>
  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff3c4"/><stop offset=".52" stop-color="#e6c77b"/><stop offset="1" stop-color="#a9782b"/></linearGradient>
@@ -6,7 +6,7 @@
  <filter id="soft"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs>
 <g fill="#f7f1df" font-family="Georgia,'Times New Roman',serif" font-size="82" font-weight="700">
- <text x="2" y="88">Feny</text><text x="333" y="88">r</text>
+ <text x="2" y="88">Feny</text><text x="278" y="88">r</text>
 </g>
 <!-- A single, readable Ő-shaped ligature: the round letterform remains dominant. -->
 <g transform="translate(220 57)">
