@@ -6,9 +6,11 @@ Mobilra optimalizált, karácsonyi megjelenésű webalkalmazás a karácsonyfa f
 
 - Élő kamerakép, első/hátsó kamera váltása.
 - Képernyőre rajzolt függőleges és vízszintes segédskála.
-- Két érintési ponttal megadható a fatörzs alsó és felső pontja.
+- Három érintési ponttal megadható a fatörzs alja, közepe és teteje; a pontokat összekötő vonal szemlélteti a törzs tengelyét.
+- A középső pont alapján a törzs vonalának esetleges görbülete is ellenőrizhető.
 - Telefon dőlésérzékelőjének engedélyezése és megjelenítése.
-- A törzs képi irányának és a telefon roll értékének összevetése.
+- A hárompontos törzstengely képi irányának és a telefon roll értékének összevetése.
+- Játékos, 1–10-es díszítés-pontszám helyi képelemzéssel (színváltozatosság, fényesség, eloszlás).
 - Dőlési szög, irány és mérési eredmény megosztása.
 - Reszponzív, kamera-központú mobil UI.
 
@@ -21,8 +23,8 @@ GitHub Pages esetén a repository Settings → Pages menüjében a main branch g
 ## Mérési folyamat
 
 1. A kamera a fa törzsét mutatja.
-2. A felhasználó megjelöli a törzs alsó és felső pontját.
-3. A két pontból kiszámítjuk a törzs képsíkbeli szögét.
+2. A felhasználó sorrendben megjelöli a törzs alját, közepét és tetejét.
+3. A három pontból kirajzoljuk a törzs tengelyét; az alsó és felső pont adja a dőlési szöget, a középső pont pedig jelzi a tengely görbületét.
 4. A készülék DeviceOrientation gamma/beta értékével közelítjük a telefon képernyőjének gravitációhoz viszonyított elfordulását.
 5. A korrigált képsíkbeli szög jelenik meg fokban.
 
@@ -36,6 +38,10 @@ A pontosabb mérés következő fejlesztési lépései:
 - A kamera intrinzikus paramétereinek és perspektívájának kezelése.
 - Két merőleges mérési sík eredményének 3D összesítése.
 - Opcionális automatikus törzsfelismerés számítógépes látással.
+
+## Díszítés szépségmérő
+
+A szépségmérő a kamera aktuális képkockáját kizárólag helyben, a böngészőben elemzi. Egyszerű képi jellemzőket vizsgál: színtelítettség és színváltozatosság, világos képpontok aránya, valamint a színes részletek térbeli eloszlása. Ezekből 1–10 közötti játékos pontszámot képez. Ez nem mesterséges intelligenciával végzett tárgyfelismerés, nem ismeri fel biztosan a díszeket, és nem objektív esztétikai minősítés.
 
 ## Biztonság és adatkezelés
 
@@ -63,6 +69,8 @@ A kamera és a mérés JavaScript-funkciói változatlanok maradtak. A reszponz�
 - [ ] Asztali böngészős vizuális ellenőrzés.
 - [x] JavaScript szintaktikai ellenőrzés.
 - [ ] Szenzorengedélyezés és mérési folyamat regressziós tesztje.
+- [ ] Hárompontos tengelykijelölés ellenőrzése különböző faméretekkel.
+- [ ] Díszítés-pontszám összevetése többféle fényviszonyban.
 - [ ] Valós telefonos két tengelyes szenzorpróba: függőleges és vízszintes mozgatás.
 
 A forráskód GitHubon ellenőrizhető; a valós eszközös és böngészős megjelenítési tesztet még nem tekintem lefutottnak.
