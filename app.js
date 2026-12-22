@@ -54,7 +54,7 @@ async function drawShareImage(){
  const out=document.createElement("canvas");out.width=1080;out.height=1350;const g=out.getContext("2d");
  g.fillStyle="#08251d";g.fillRect(0,0,1080,1350);
  const photo={x:24,y:24,w:1032,h:1032};g.save();g.beginPath();g.roundRect(photo.x,photo.y,photo.w,photo.h,24);g.clip();
- const vw=video.videoWidth,vh=video.videoHeight,sw=vw/state.zoom,sh=vh/state.zoom,scale=Math.min(photo.w/sw,photo.h/sh),dw=sw*scale,dh=sh*scale;
+ const vw=video.videoWidth,vh=video.videoHeight,sw=vw/state.zoom,sh=vh/state.zoom,scale=Math.max(photo.w/sw,photo.h/sh),dw=sw*scale,dh=sh*scale;
  g.drawImage(video,(vw-sw)/2,(vh-sh)/2,sw,sh,photo.x+(photo.w-dw)/2,photo.y+(photo.h-dh)/2,dw,dh);g.restore();
  g.strokeStyle="#d8b967";g.lineWidth=3;g.beginPath();g.roundRect(photo.x,photo.y,photo.w,photo.h,24);g.stroke();
  g.fillStyle="#102f25";g.beginPath();g.roundRect(24,1080,1032,246,22);g.fill();
