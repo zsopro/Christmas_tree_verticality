@@ -1,127 +1,88 @@
-(() => {
-"use strict";
+(()=>{"use strict";
 const $=id=>document.getElementById(id),video=$("camera"),canvas=$("overlay"),ctx=canvas.getContext("2d");
-const labels=["ALJ","KÖZÉP","TETŐ"];
-const state={stream:null,facing:"environment",sensor:false,roll:0,pitch:0,rawRoll:null,rawPitch:null,zeroRoll:null,zeroPitch:null,lastSensorAt:0,stableSamples:[],timer:null,points:[],saved:null};
-const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-function toast(s){const e=$("toast");e.textContent=s;e.classList.add("show");clearTimeout(state.timer);state.timer=setTimeout(()=>e.classList.remove("show"),3000)}
-function size(){const r=canvas.getBoundingClientRect();return{w:r.width,h:r.height}}
-function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=r.width*d;canvas.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);draw()}
+const state={stream:null,facing:"environment",sensor:false,roll:0,pitch:0,filteredRoll:null,filteredPitch:null,lastAt:0,points:[],result:null,beauty:null,timer:null};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=v=>((v+180)%360+360)%360-180;
+function toast(s){const e=$("toast");e.textContent=s;e.classList.add("show");clearTimeout(state.timer);state.timer=setTimeout(()=>e.classList.remove("show"),2600)}
+function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,r.width*d);canvas.height=Math.max(1,r.height*d);ctx.setTransform(d,0,0,d,0,0);draw()}
 function draw(){
- const{w,h}=size(),cx=w/2,cy=h/2,L=Math.min(w,h)*.43,a=state.roll*Math.PI/180;
- ctx.clearRect(0,0,w,h);ctx.save();
- ctx.strokeStyle="#ffffff38";ctx.lineWidth=1;ctx.setLineDash([4,8]);ctx.beginPath();ctx.moveTo(cx,12);ctx.lineTo(cx,h-12);ctx.moveTo(12,cy);ctx.lineTo(w-12,cy);ctx.stroke();ctx.setLineDash([]);
- const vx=Math.sin(a),vy=Math.cos(a),hx=Math.cos(a),hy=-Math.sin(a);
- ctx.strokeStyle="#f2d58c";ctx.lineWidth=2.5;ctx.shadowColor="#f2d58c";ctx.shadowBlur=9;ctx.beginPath();ctx.moveTo(cx-vx*L,cy-vy*L);ctx.lineTo(cx+vx*L,cy+vy*L);ctx.stroke();
- ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(cx-hx*L,cy-hy*L);ctx.lineTo(cx+hx*L,cy+hy*L);ctx.stroke();ctx.shadowBlur=0;
- if(state.points.length){
-  ctx.strokeStyle="#8ee0ad";ctx.lineWidth=3;ctx.shadowColor="#8ee0ad";ctx.shadowBlur=7;ctx.beginPath();ctx.moveTo(state.points[0].x,state.points[0].y);for(let i=1;i<state.points.length;i++)ctx.lineTo(state.points[i].x,state.points[i].y);ctx.stroke();ctx.shadowBlur=0;
-  state.points.forEach((p,i)=>{ctx.fillStyle="#8ee0ad";ctx.beginPath();ctx.arc(p.x,p.y,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#09251f";ctx.lineWidth=2;ctx.stroke();ctx.fillStyle="#082019";ctx.font="bold 9px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(["A","K","T"][i],p.x,p.y);ctx.fillStyle="#fff";ctx.font="bold 10px sans-serif";ctx.textAlign="left";ctx.fillText(labels[i],p.x+15,p.y-2)})
- }
- ctx.restore()
+ const r=canvas.getBoundingClientRect(),w=r.width,h=r.height,cx=w/2,cy=h/2,L=Math.min(w,h)*.43;
+ ctx.clearRect(0,0,w,h);
+ // Thin fixed plumb reference and perpendicular level line.
+ ctx.save();ctx.strokeStyle="#f1d78d";ctx.lineWidth=1.6;ctx.shadowColor="#f1d78d";ctx.shadowBlur=6;ctx.beginPath();ctx.moveTo(cx,cy-L);ctx.lineTo(cx,cy+L);ctx.moveTo(cx-L,cy);ctx.lineTo(cx+L,cy);ctx.stroke();ctx.restore();
+ if(state.points.length){ctx.save();ctx.strokeStyle="#8ee0ad";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(state.points[0].x,state.points[0].y);for(let i=1;i<state.points.length;i++)ctx.lineTo(state.points[i].x,state.points[i].y);ctx.stroke();state.points.forEach((p,i)=>{ctx.fillStyle="#8ee0ad";ctx.beginPath();ctx.arc(p.x,p.y,10,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#09251f";ctx.lineWidth=2;ctx.stroke();ctx.fillStyle="#09251f";ctx.font="bold 9px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(["A","K","T"][i],p.x,p.y)});ctx.restore()}
+}
+function updateGauge(v){
+ const angle=clamp(v,-15,15),rotation=angle*3;
+ $("gaugeNeedle").style.transform="rotate("+rotation+"deg)";
+ const circumference=214,portion=(angle+15)/30;
+ $("gaugeActive").style.strokeDashoffset=String(circumference*(1-portion));
+ $("angleValue").textContent=Math.abs(v).toFixed(1)+"°";
+ $("directionValue").textContent=Math.abs(v)<.35?"Függőleges":v<0?"Balra dől":"Jobbra dől";
 }
 async function startCamera(){
- if(!navigator.mediaDevices?.getUserMedia){toast("A kamerához HTTPS és támogatott böngésző szükséges.");return}
- stopCamera();try{state.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:state.facing},width:{ideal:1920},height:{ideal:1080}}});video.srcObject=state.stream;await video.play();video.classList.add("active");$("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉLŐ KAMERA";$("cameraHint").textContent="Jelöld ki a törzs alját, közepét, majd tetejét";$("startCamera").textContent="✓ Kamera aktív";$("startCamera").disabled=true;resize()}catch(e){toast("A kamera nem indítható: "+e.message)}
+ if(!navigator.mediaDevices?.getUserMedia){toast("Kamerához HTTPS és támogatott böngésző szükséges.");return}
+ stopCamera();try{state.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:state.facing},width:{ideal:1920},height:{ideal:1080}}});video.srcObject=state.stream;await video.play();video.classList.add("active");$("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉLŐ KAMERA";$("startCamera").textContent="✓ Kamera aktív";$("startCamera").disabled=true;$("captureResult").disabled=false;resize();enableSensors()}catch(e){toast("A kamera nem indítható: "+e.message)}
 }
-function stopCamera(){if(state.stream)state.stream.getTracks().forEach(t=>t.stop());state.stream=null;video.srcObject=null;video.classList.remove("active");$("cameraPlaceholder").hidden=false;$("cameraStatus").textContent="KAMERA KÉSZ";$("startCamera").disabled=false;$("startCamera").innerHTML="<span>▣</span> Kamera indítása"}
-function wrapAngle(v){return ((v+180)%360+360)%360-180}
-function smoothAngle(previous,next,alpha){if(previous===null)return next;return wrapAngle(previous+wrapAngle(next-previous)*alpha)}
+function stopCamera(){if(state.stream)state.stream.getTracks().forEach(t=>t.stop());state.stream=null;video.srcObject=null;video.classList.remove("active")}
+function enableSensors(){
+ if(typeof DeviceOrientationEvent==="undefined"){toast("A készülék nem szolgáltat tájolási adatot.");return}
+ const request=typeof DeviceOrientationEvent.requestPermission==="function"?DeviceOrientationEvent.requestPermission():Promise.resolve("granted");
+ request.then(permission=>{if(permission!=="granted"){toast("A mozgásérzékelő engedélyezése szükséges.");return}window.addEventListener("deviceorientation",orientation,true);state.sensor=true;$("sensorStatus").textContent="◉ DŐLÉSSZENZOR AKTÍV"}).catch(()=>toast("A mozgásérzékelő nem engedélyezett."))
+}
 function orientation(e){
  if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
- const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180,a=(screen.orientation?.angle??window.orientation??0)*Math.PI/180;
+ const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180,screenAngle=(screen.orientation?.angle??window.orientation??0)*Math.PI/180;
  const gx=-Math.sin(g),gy=Math.sin(b)*Math.cos(g),gz=Math.cos(b)*Math.cos(g);
- const sx=gx*Math.cos(a)+gy*Math.sin(a),sy=-gx*Math.sin(a)+gy*Math.cos(a);
- const rawRoll=Math.atan2(sx,sy)*180/Math.PI;
+ const sx=gx*Math.cos(screenAngle)+gy*Math.sin(screenAngle),sy=-gx*Math.sin(screenAngle)+gy*Math.cos(screenAngle);
+ const rawRoll=Math.atan2(sx,Math.max(1e-6,Math.abs(sy)))*180/Math.PI;
  const rawPitch=Math.atan2(gz,Math.hypot(sx,sy))*180/Math.PI;
- const now=performance.now(),dt=state.lastSensorAt?Math.min((now-state.lastSensorAt)/1000,.25):.1;state.lastSensorAt=now;
- // Időállandós EMA-szűrés: a kézremegés gyors komponenseit tompítja.
- const alpha=1-Math.exp(-dt/.48);
- state.rawRoll=smoothAngle(state.rawRoll,rawRoll,alpha);
- state.rawPitch=smoothAngle(state.rawPitch,rawPitch,alpha);
- state.stableSamples.push({t:now,r:state.rawRoll,p:state.rawPitch});
- state.stableSamples=state.stableSamples.filter(s=>now-s.t<1200);
- if(state.zeroRoll===null||state.zeroPitch===null){
-  $("sensorStatus").textContent="◉ Érzékelő aktív · kalibrálás szükséges";
-  $("horizontalValue").textContent="Kalibrálás szükséges";$("verticalValue").textContent="Kalibrálás szükséges";
-  return;
- }
- let roll=wrapAngle(state.rawRoll-state.zeroRoll),pitch=wrapAngle(state.rawPitch-state.zeroPitch);
- // Kis amplitúdójú maradék szenzorzaj elnyomása.
- if(Math.abs(roll)<.25)roll=0;if(Math.abs(pitch)<.25)pitch=0;
- state.roll=roll;state.pitch=pitch;
- const rs=state.stableSamples.map(s=>wrapAngle(s.r-state.rawRoll));
- const ps=state.stableSamples.map(s=>s.p-state.rawPitch);
- const spread=Math.max(Math.max(...rs)-Math.min(...rs),Math.max(...ps)-Math.min(...ps));
- const stable=state.stableSamples.length>=6&&spread<.9;
- $("sensorStatus").textContent=stable?"◉ Érzékelő aktív · stabil":"◉ Érzékelő aktív · bemozdulás";
- $("horizontalValue").textContent=(roll<0?"Balra ":"Jobbra ")+Math.abs(roll).toFixed(1)+"°";
- $("verticalValue").textContent=(pitch<0?"Előre ":"Hátra ")+Math.abs(pitch).toFixed(1)+"°";
- draw()
+ const now=performance.now(),dt=state.lastAt?Math.min((now-state.lastAt)/1000,.2):.05;state.lastAt=now;
+ // Adaptive low-pass: stronger smoothing while still, quicker response to deliberate movement.
+ const movement=state.filteredRoll===null?0:Math.abs(wrap(rawRoll-state.filteredRoll))+Math.abs(rawPitch-(state.filteredPitch??rawPitch));
+ const tau=movement<1.2?.42:.20,alpha=1-Math.exp(-dt/tau);
+ state.filteredRoll=state.filteredRoll===null?rawRoll:state.filteredRoll+wrap(rawRoll-state.filteredRoll)*alpha;
+ state.filteredPitch=state.filteredPitch===null?rawPitch:state.filteredPitch+(rawPitch-state.filteredPitch)*alpha;
+ state.roll=Math.abs(state.filteredRoll)<.2?0:state.filteredRoll;state.pitch=Math.abs(state.filteredPitch)<.2?0:state.filteredPitch;
+ updateGauge(state.roll);$("horizontalValue").textContent=(state.roll<0?"Balra ":"Jobbra ")+Math.abs(state.roll).toFixed(1)+"°";$("verticalValue").textContent=(state.pitch<0?"Előre ":"Hátra ")+Math.abs(state.pitch).toFixed(1)+"°";
+ $("sensorStatus").textContent="◉ DŐLÉSSZENZOR AKTÍV"
 }
-function calibrateSensors(){
- if(!state.sensor||state.rawRoll===null||state.rawPitch===null){toast("Előbb engedélyezd a dőlésérzékelőt.");return}
- const now=performance.now(),samples=state.stableSamples.filter(s=>now-s.t<900);
- if(samples.length<5){toast("Tartsd mozdulatlanul a telefont, majd próbáld újra.");return}
- const meanAngle=arr=>Math.atan2(arr.reduce((s,v)=>s+Math.sin(v*Math.PI/180),0),arr.reduce((s,v)=>s+Math.cos(v*Math.PI/180),0))*180/Math.PI;
- const rr=meanAngle(samples.map(s=>s.r)),pp=samples.reduce((s,v)=>s+v.p,0)/samples.length;
- const dev=Math.max(...samples.map(s=>Math.abs(wrapAngle(s.r-rr))),...samples.map(s=>Math.abs(s.p-pp)));
- if(dev>1.2){toast("A telefon még mozog. Tartsd stabilan legalább egy másodpercig.");return}
- state.zeroRoll=rr;state.zeroPitch=pp;state.roll=0;state.pitch=0;
- $("sensorStatus").textContent="◉ Kalibrálva · stabil";
- $("horizontalValue").textContent="0.0°";$("verticalValue").textContent="0.0°";
- $("calibrateSensors").textContent="✓ Újrakalibrálás";
- draw();toast("Nullpont rögzítve. A telefont a mérés alatt tartsd függőlegesen.")
-}
-async function sensors(){
- try{if(typeof DeviceOrientationEvent==="undefined"){toast("Ezen az eszközön nem érhető el a dőlésérzékelő.");return}
- if(typeof DeviceOrientationEvent.requestPermission==="function"&&await DeviceOrientationEvent.requestPermission()!=="granted"){toast("Az érzékelő engedélyezése nem sikerült.");return}
- window.removeEventListener("deviceorientation",orientation,true);window.addEventListener("deviceorientation",orientation,true);state.sensor=true;$("sensorStatus").textContent="◉ Dőlésérzékelő aktív";$("enableSensors").textContent="✓ Érzékelő aktív";toast("Érzékelő aktív. Mozgasd meg óvatosan a telefont mindkét tengelyen.")
- }catch(e){toast("Az érzékelő nem engedélyezhető: "+e.message)}
-}
-function measure(){
- if(state.points.length!==3)return;
- const [bottom,middle,top]=state.points;
- const dx=top.x-bottom.x,dy=bottom.y-top.y;
- if(Math.abs(dy)<30){toast("Az alsó és felső pont legyen jól elkülöníthető.");return}
- let t=Math.atan2(dx,dy)*180/Math.PI-state.roll;t=((t+180)%360+360)%360-180;if(t>90)t-=180;if(t< -90)t+=180;
- const abs=Math.abs(t),dir=t<-.15?"balra":t>.15?"jobbra":"függőleges";
- const expectedX=bottom.x+(top.x-bottom.x)*((bottom.y-middle.y)/(bottom.y-top.y));
- const bend=Math.abs(middle.x-expectedX);
- $("angleValue").textContent=abs.toFixed(1);$("horizontalValue").textContent=(t<0?"Balra ":"Jobbra ")+abs.toFixed(1)+"°";
- $("directionValue").textContent=abs<1?"✓ Szinte tökéletesen függőleges":dir==="balra"?"← Balra dől":"Jobbra dől →";
- $("resultStatus").textContent=abs<1?"Pontos beállítás":abs<3?"Kis eltérés":"Beállítás szükséges";
- $("meterNeedle").style.left=(50+clamp(t,-12,12)/24*48)+"%";
- $("cameraHint").textContent="3 pontos tengelymérés kész · középeltérés: "+bend.toFixed(1)+" px";
- state.saved={angle:abs,direction:dir,bend};draw()
-}
-function resetPoints(){state.points=[];state.saved=null;$("angleValue").textContent="—";$("horizontalValue").textContent="—°";$("directionValue").textContent="Még nincs mérés";$("resultStatus").textContent="Várakozás";$("meterNeedle").style.left="50%";$("cameraHint").textContent="Jelöld ki sorrendben a törzs alját, közepét és tetejét";draw()}
-canvas.addEventListener("pointerdown",e=>{
- if(!video.classList.contains("active")){toast("Először indítsd el a kamerát.");return}
- if(state.points.length>=3)resetPoints();
- const r=canvas.getBoundingClientRect();state.points.push({x:clamp(e.clientX-r.left,0,r.width),y:clamp(e.clientY-r.top,0,r.height)});
- draw();if(state.points.length===1)$("cameraHint").textContent="Alj kijelölve · most érintsd meg a törzs közepét";else if(state.points.length===2)$("cameraHint").textContent="Közép kijelölve · most érintsd meg a törzs tetejét";else measure()
-});
+function resetPoints(){state.points=[];state.result=null;$("cameraHint").textContent="Érintsd meg a törzs alját, közepét és tetejét";draw()}
+canvas.addEventListener("pointerdown",e=>{if(!video.classList.contains("active"))return;if(state.points.length===3)resetPoints();const r=canvas.getBoundingClientRect();state.points.push({x:clamp(e.clientX-r.left,0,r.width),y:clamp(e.clientY-r.top,0,r.height)});draw();if(state.points.length===1)$("cameraHint").textContent="Alj kijelölve · most a törzs közepe";else if(state.points.length===2)$("cameraHint").textContent="Közép kijelölve · most a törzs teteje";else{const [a,m,t]=state.points,dy=a.y-t.y,dx=t.x-a.x;if(Math.abs(dy)<20){toast("Jelöld ki távolabb egymástól az alját és a tetejét.");resetPoints();return}let tree=wrap(Math.atan2(dx,dy)*180/Math.PI-state.roll);if(tree>90)tree-=180;if(tree< -90)tree+=180;const expected=a.x+(t.x-a.x)*((a.y-m.y)/(a.y-t.y)),bend=Math.abs(m.x-expected);state.result={angle:Math.abs(tree),signed:tree,direction:tree<-.25?"Balra":tree>.25?"Jobbra":"Függőleges",bend};$("cameraHint").textContent="A törzs tengelye kijelölve · "+Math.abs(tree).toFixed(1)+"°"}});
 function rateDecoration(){
- if(!video.classList.contains("active")||video.readyState<2){toast("Előbb indítsd el a kamerát, és legyen látható a fa.");return}
- const w=160,h=160,c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d",{willReadFrequently:true});
- try{x.drawImage(video,0,0,w,h);const data=x.getImageData(0,0,w,h).data;let colorful=0,bright=0;const bins=new Set(),quadrants=[0,0,0,0];let total=0;
- for(let y=8;y<h-8;y+=3)for(let xx=8;xx<w-8;xx+=3){const i=(y*w+xx)*4,R=data[i],G=data[i+1],B=data[i+2],max=Math.max(R,G,B),min=Math.min(R,G,B),sat=max?((max-min)/max):0,lum=(R+G+B)/3;total++;
- if(sat>.34&&max>65){colorful++;bins.add(Math.floor(R/64)+":"+Math.floor(G/64)+":"+Math.floor(B/64));quadrants[(y>=h/2?2:0)+(xx>=w/2?1:0)]++}
- if(lum>175)bright++
- }
- const colorRatio=colorful/total,brightRatio=bright/total,coverage=quadrants.filter(v=>v>4).length/4,diversity=Math.min(bins.size/18,1);
- const raw=1+9*(.38*Math.min(colorRatio/.22,1)+.22*Math.min(brightRatio/.18,1)+.22*coverage+.18*diversity);
- const score=clamp(Math.round(raw),1,10);
- $("beautyScore").innerHTML=score+'<small>/10</small>';$("beautyFill").style.width=(score*10)+"%";
- $("beautyLabel").textContent=["Visszafogott","Egyszerű","Letisztult","Kedves","Hangulatos","Ünnepi","Látványos","Gazdagon díszített","Ragyogó","Mesés"][score-1];
- $("beautyDetails").textContent="Színváltozatosság: "+Math.round(colorRatio*100)+"% · fényes képrészletek: "+Math.round(brightRatio*100)+"% · színeloszlás: "+Math.round(coverage*100)+"%. Játékos képelemzési becslés, nem emberi ízlésítélet.";
- }catch(e){toast("A díszítés képe most nem értékelhető: "+e.message)}
+ const w=160,h=160,c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(video,0,0,w,h);const data=x.getImageData(0,0,w,h).data;let colorful=0,bright=0,total=0;const bins=new Set(),q=[0,0,0,0];
+ for(let y=8;y<h-8;y+=3)for(let xx=8;xx<w-8;xx+=3){const i=(y*w+xx)*4,R=data[i],G=data[i+1],B=data[i+2],mx=Math.max(R,G,B),mn=Math.min(R,G,B),sat=mx?(mx-mn)/mx:0;total++;if(sat>.34&&mx>65){colorful++;bins.add((R>>6)+":"+(G>>6)+":"+(B>>6));q[(y>=h/2?2:0)+(xx>=w/2?1:0)]++}if((R+G+B)/3>175)bright++}
+ const cr=colorful/total,br=bright/total,cov=q.filter(v=>v>4).length/4,div=Math.min(bins.size/18,1),score=clamp(Math.round(1+9*(.38*Math.min(cr/.22,1)+.22*Math.min(br/.18,1)+.22*cov+.18*div)),1,10);
+ const reasons=[];reasons.push(cr>.12?"változatos színek":"visszafogott színvilág");reasons.push(br>.1?"fényes részletek":"kevés világos dísz");reasons.push(cov>.5?"kiegyensúlyozott képi eloszlás":"a színek egyenetlenül oszlanak el");
+ state.beauty={score,reason:reasons.join(" · ")};$("beautyScore").textContent=score;$("beautyLabel").textContent=["Visszafogott","Egyszerű","Letisztult","Kedves","Hangulatos","Ünnepi","Látványos","Gazdagon díszített","Ragyogó","Mesés"][score-1];$("beautyDetails").textContent=state.beauty.reason;return state.beauty
 }
-$("startCamera").addEventListener("click",startCamera);$("enableSensors").addEventListener("click",sensors);$("calibrateSensors").addEventListener("click",calibrateSensors);
-$("flipCamera").addEventListener("click",async()=>{state.facing=state.facing==="environment"?"user":"environment";if(state.stream)await startCamera();else toast("A kamera a következő indításkor vált.")});
-$("resetPoints").addEventListener("click",resetPoints);
-$("saveResult").addEventListener("click",()=>{if(!state.saved){toast("Előbb végezz el egy mérést.");return}const s="Karácsonyfa dőlése: "+state.saved.angle.toFixed(1)+"° ("+state.saved.direction+"), középeltérés: "+state.saved.bend.toFixed(1)+" px";if(navigator.share)navigator.share({title:"FenyőŐr mérés",text:s}).catch(()=>{});else if(navigator.clipboard?.writeText)navigator.clipboard.writeText(s).then(()=>toast("Eredmény a vágólapra került."));else toast(s)});
-$("rateDecoration").addEventListener("click",rateDecoration);
-window.addEventListener("resize",resize);window.addEventListener("orientationchange",()=>setTimeout(resize,250));window.addEventListener("beforeunload",stopCamera);resize();
+function drawShareImage(){
+ const out=document.createElement("canvas");out.width=1080;out.height=1350;const g=out.getContext("2d");
+ g.fillStyle="#08251d";g.fillRect(0,0,1080,1350);
+ const photoY=90,photoH=850,photoW=980;g.save();g.beginPath();g.roundRect(50,photoY,photoW,photoH,30);g.clip();
+ const vw=video.videoWidth,vh=video.videoHeight,scale=Math.max(photoW/vw,photoH/vh),sw=photoW/scale,sh=photoH/scale;g.drawImage(video,(vw-sw)/2,(vh-sh)/2,sw,sh,50,photoY,photoW,photoH);g.restore();
+ g.strokeStyle="#e6c77b";g.lineWidth=5;g.beginPath();g.roundRect(50,photoY,photoW,photoH,30);g.stroke();
+ const pts=state.points;if(pts.length===3){const rect=canvas.getBoundingClientRect(),sx=photoW/rect.width,sy=photoH/rect.height;g.strokeStyle="#a6e6b4";g.lineWidth=7;g.beginPath();g.moveTo(50+pts[0].x*sx,photoY+pts[0].y*sy);g.lineTo(50+pts[1].x*sx,photoY+pts[1].y*sy);g.lineTo(50+pts[2].x*sx,photoY+pts[2].y*sy);g.stroke()}
+ g.fillStyle="#f7f1df";g.font="bold 54px system-ui";g.fillText("FENYŐŐR",55,65);g.fillStyle="#e6c77b";g.font="bold 32px system-ui";g.fillText("KARÁCSONYFA-MINŐSÍTÉS",55,1010);
+ g.fillStyle="#f7f1df";g.font="bold 100px system-ui";g.fillText(state.result?state.result.angle.toFixed(1)+"°":"—",60,1140);
+ g.font="bold 38px system-ui";g.fillText(state.result?state.result.direction+" dőlés":"Dőlés nem mérhető",420,1120);
+ g.fillStyle="#e6c77b";g.font="bold 88px system-ui";g.fillText((state.beauty?.score??"—")+"/10",60,1260);
+ g.fillStyle="#f7f1df";g.font="28px system-ui";g.fillText("DÍSZÍTÉS SZÉPSÉGE",360,1220);
+ g.fillStyle="#b7c9bd";g.font="22px system-ui";g.fillText(state.beauty?.reason??"Nincs értékelés",360,1265,{maxWidth:650});
+ g.fillStyle="#b7c9bd";g.font="20px system-ui";g.fillText("FenyőŐr · Játékos ünnepi értékelés",55,1320);
+ return new Promise(resolve=>out.toBlob(resolve,"image/png"))
+}
+async function capture(){
+ if(!video.classList.contains("active")||video.readyState<2){toast("Előbb indítsd el a kamerát.");return}
+ try{if(!state.beauty)rateDecoration();if(state.points.length!==3){toast("A kép előtt jelöld ki a törzs alját, közepét és tetejét.");return}
+ const blob=await drawShareImage();if(!blob){toast("A kép nem készíthető el.");return}
+ const file=new File([blob],"fenyoor-eredmeny.png",{type:"image/png"});
+ if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"FenyőŐr – karácsonyfa értékelés",text:"A mi karácsonyfánk FenyőŐr értékelése."});}
+ else{const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="fenyoor-eredmeny.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);toast("Az eredménykép letöltése elindult.")}
+ }catch(e){if(e.name!=="AbortError")toast("A megosztás nem sikerült: "+e.message)}
+}
+$("startCamera").addEventListener("click",startCamera);$("captureResult").addEventListener("click",capture);
+$("flipCamera").addEventListener("click",async()=>{state.facing=state.facing==="environment"?"user":"environment";if(state.stream)await startCamera()});
+window.addEventListener("resize",resize);window.addEventListener("orientationchange",()=>setTimeout(resize,200));window.addEventListener("beforeunload",stopCamera);
+function initGauge(){const ticks=$("gaugeTicks");for(let i=0;i<=30;i+=5){const angle=(-90+i*6)*Math.PI/180,x1=90+Math.cos(angle)*58,y1=91+Math.sin(angle)*58,x2=90+Math.cos(angle)*65,y2=91+Math.sin(angle)*65;const line=document.createElementNS("http://www.w3.org/2000/svg","line");line.setAttribute("x1",x1);line.setAttribute("y1",y1);line.setAttribute("x2",x2);line.setAttribute("y2",y2);line.setAttribute("stroke","#e6c77b");line.setAttribute("stroke-width",i%10===0?2:1);ticks.appendChild(line)}}
+initGauge();resize();updateGauge(0)
 })();
