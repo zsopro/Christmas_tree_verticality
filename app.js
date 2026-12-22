@@ -51,22 +51,25 @@ function rateDecoration(){
  state.beauty={score,reason:reasons.join(" · ")};$("beautyScore").textContent=score;$("beautyLabel").textContent=["Visszafogott","Egyszerű","Letisztult","Kedves","Hangulatos","Ünnepi","Látványos","Gazdagon díszített","Ragyogó","Mesés"][score-1];$("beautyDetails").textContent=state.beauty.reason;return state.beauty
 }
 async function drawShareImage(){
- const stageRect=stage.getBoundingClientRect(),out=document.createElement("canvas");out.width=Math.round(stageRect.width*2);out.height=Math.round(stageRect.height*2);const g=out.getContext("2d");g.scale(2,2);
- g.fillStyle="#020b08";g.fillRect(0,0,stageRect.width,stageRect.height);
- const vw=video.videoWidth,vh=video.videoHeight,sw=stageRect.width,sh=stageRect.height,fit=Math.min(sw/vw,sh/vh),dw=vw*fit*state.zoom,dh=vh*fit*state.zoom;
- g.save();g.beginPath();g.rect(0,0,sw,sh);g.clip();g.drawImage(video,(sw-dw)/2,(sh-dh)/2,dw,dh);
- // Preserve the on-screen fixed vertical reference, but never add point-selection markers.
- g.strokeStyle="#f0cf69";g.lineWidth=2;g.shadowColor="#f0cf69aa";g.shadowBlur=5;g.beginPath();g.moveTo(sw/2,sh*.12);g.lineTo(sw/2,sh*.88);g.stroke();g.restore();
- const photo={x:24,y:24,w:1032,h:1032};
+ const rect=stage.getBoundingClientRect(),photoW=1032,photoH=photoW*rect.height/rect.width,footerY=photoH+48,out=document.createElement("canvas");
+ out.width=1080;out.height=Math.ceil(footerY+246+24);const g=out.getContext("2d");
+ g.fillStyle="#08251d";g.fillRect(0,0,out.width,out.height);
+ const photo={x:24,y:24,w:photoW,h:photoH};
+ g.save();g.beginPath();g.roundRect(photo.x,photo.y,photo.w,photo.h,24);g.clip();
+ const vw=video.videoWidth,vh=video.videoHeight,fit=Math.min(rect.width/vw,rect.height/vh),dw=vw*fit*state.zoom,dh=vh*fit*state.zoom;
+ // Render the same contain + centered pinch zoom composition visible in the live preview.
+ const sx=photoW/rect.width,sy=photoH/rect.height;
+ g.drawImage(video,photo.x+(rect.width-dw)/2*sx,photo.y+(rect.height-dh)/2*sy,dw*sx,dh*sy);
+ g.strokeStyle="#f0cf69";g.lineWidth=2;g.shadowColor="#f0cf69aa";g.shadowBlur=5;g.beginPath();g.moveTo(photo.x+photoW/2,photo.y+photoH*.12);g.lineTo(photo.x+photoW/2,photo.y+photoH*.88);g.stroke();g.restore();
  g.strokeStyle="#d8b967";g.lineWidth=3;g.beginPath();g.roundRect(photo.x,photo.y,photo.w,photo.h,24);g.stroke();
- g.fillStyle="#102f25";g.beginPath();g.roundRect(24,1080,1032,246,22);g.fill();
- const logo=new Image();logo.src="assets/fenyoor-emblem.svg";try{await new Promise((resolve,reject)=>{logo.onload=resolve;logo.onerror=reject});g.drawImage(logo,52,1110,92,92)}catch(_){}
- g.fillStyle="#f5edda";g.font="bold 38px system-ui";g.fillText("FENYŐŐR",160,1154);
- g.fillStyle="#c7d5c9";g.font="20px system-ui";g.fillText("KARÁCSONYFA ÉRTÉKELÉS",160,1185);
- g.fillStyle="#e6c77b";g.font="bold 52px system-ui";g.textAlign="right";g.fillText((state.beauty?.score??"—")+"/10",1010,1155);
- g.textAlign="left";g.fillStyle="#f5edda";g.font="bold 30px system-ui";g.fillText("Dőlés: "+Math.abs(state.roll).toFixed(1)+"°",55,1248);
- g.fillStyle="#c7d5c9";g.font="24px system-ui";g.fillText((state.roll<-.25?"Balra":state.roll>.25?"Jobbra":"Függőleges")+" · "+(state.pitch<-.25?"Előre":state.pitch>.25?"Hátra":""),380,1248);
- g.fillStyle="#b6c8bc";g.font="19px system-ui";g.fillText(state.beauty?.reason??"Játékos, képalapú díszítésértékelés",55,1292,{maxWidth:940});
+ g.fillStyle="#102f25";g.beginPath();g.roundRect(24,footerY,1032,246,22);g.fill();
+ const logo=new Image();logo.src="assets/fenyoor-emblem.svg";try{await new Promise((resolve,reject)=>{logo.onload=resolve;logo.onerror=reject});g.drawImage(logo,52,footerY+30,92,92)}catch(_){}
+ g.fillStyle="#f5edda";g.font="bold 38px system-ui";g.fillText("FENYŐŐR",160,footerY+74);
+ g.fillStyle="#c7d5c9";g.font="20px system-ui";g.fillText("KARÁCSONYFA ÉRTÉKELÉS",160,footerY+105);
+ g.fillStyle="#e6c77b";g.font="bold 52px system-ui";g.textAlign="right";g.fillText((state.beauty?.score??"—")+"/10",1010,footerY+74);
+ g.textAlign="left";g.fillStyle="#f5edda";g.font="bold 30px system-ui";g.fillText("Dőlés: "+Math.abs(state.roll).toFixed(1)+"°",55,footerY+167);
+ g.fillStyle="#c7d5c9";g.font="24px system-ui";g.fillText((state.roll<-.25?"Balra":state.roll>.25?"Jobbra":"Függőleges")+" · "+(state.pitch<-.25?"Előre":state.pitch>.25?"Hátra":""),380,footerY+167);
+ g.fillStyle="#b6c8bc";g.font="19px system-ui";g.fillText(state.beauty?.reason??"Játékos, képalapú díszítésértékelés",55,footerY+211);
  return new Promise(resolve=>out.toBlob(resolve,"image/png"))
 }
 async function capture(){
