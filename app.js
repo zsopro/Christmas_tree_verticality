@@ -55,7 +55,7 @@ async function drawShareImage(){
  out.width=1080;out.height=Math.ceil(footerY+246+24);const g=out.getContext("2d");
  g.fillStyle="#08251d";g.fillRect(0,0,out.width,out.height);
  const photo={x:24,y:24,w:photoW,h:photoH};
- g.save();g.beginPath();g.roundRect(photo.x,photo.y,photo.w,photo.h,24);g.clip();
+ g.save();g.beginPath();g.roundRect(photo.x,photo.y,photo.w,photo.h,24);g.clip();g.fillStyle="#020b08";g.fillRect(photo.x,photo.y,photo.w,photo.h);
  const vw=video.videoWidth,vh=video.videoHeight,fit=Math.min(rect.width/vw,rect.height/vh),dw=vw*fit*state.zoom,dh=vh*fit*state.zoom;
  // Render the same contain + centered pinch zoom composition visible in the live preview.
  const sx=photoW/rect.width,sy=photoH/rect.height;
@@ -70,7 +70,7 @@ async function drawShareImage(){
  g.textAlign="left";g.fillStyle="#f5edda";g.font="bold 30px system-ui";g.fillText("Dőlés: "+Math.abs(state.roll).toFixed(1)+"°",55,footerY+167);
  g.fillStyle="#c7d5c9";g.font="24px system-ui";g.fillText((state.roll<-.25?"Balra":state.roll>.25?"Jobbra":"Függőleges")+" · "+(state.pitch<-.25?"Előre":state.pitch>.25?"Hátra":""),380,footerY+167);
  g.fillStyle="#b6c8bc";g.font="19px system-ui";g.fillText(state.beauty?.reason??"Játékos, képalapú díszítésértékelés",55,footerY+211);
- return new Promise(resolve=>out.toBlob(resolve,"image/png"))
+ return new Promise(resolve=>out.toBlob(blob=>{const crop=document.createElement("canvas");crop.width=photoW;crop.height=Math.ceil(photoH);const cg=crop.getContext("2d");cg.drawImage(out,photo.x,photo.y,photo.w,photo.h,0,0,crop.width,crop.height);crop.toBlob(previewBlob=>resolve({blob,previewBlob}),"image/png")},"image/png"))
 }
 async function capture(){
  if(!video.classList.contains("active")||video.readyState<2){toast("Előbb indítsd el a kamerát.");return}
