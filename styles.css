@@ -84,3 +84,18 @@ footer{padding-bottom:8px}
 @media(min-width:1000px){.camera-stage{height:min(78svh,900px);min-height:620px}}
 @media(max-width:800px){.app-shell{display:flex;width:100%;padding:0 12px 26px}.camera-stage{height:clamp(460px,68svh,760px);min-height:460px}.result-grid{grid-template-columns:1fr 1fr;gap:14px}.axis-results{border-left:1px solid #ffffff20;border-top:0;padding:0 0 0 14px;display:block}}
 @media(max-width:480px){.hero-art{aspect-ratio:2.8/1;max-height:150px}.camera-stage{height:clamp(470px,68svh,720px);min-height:470px}.camera-actions{display:grid;grid-template-columns:1fr}.result-grid{grid-template-columns:1fr}.axis-results{border-left:0;border-top:1px solid #ffffff20;padding:14px 0 0;display:grid;grid-template-columns:1fr 1fr}.axis-note{grid-column:1/-1}}
+
+/* Three-point trunk axis and playful decoration score */
+.camera-hint{white-space:normal;text-align:center;max-width:calc(100% - 28px);line-height:1.35}
+.tap-help{max-width:68%;white-space:normal;text-align:right}
+.decoration-panel{margin-top:16px;padding:clamp(18px,2.5vw,28px);border:1px solid #d6bd7030;border-radius:16px;background:linear-gradient(145deg,#15352b,#0d241e)}
+.decoration-copy{max-width:720px;color:var(--muted);font-size:12px;line-height:1.6}
+.decoration-result{display:flex;align-items:baseline;gap:14px;margin:18px 0 10px}
+.decoration-result>strong{font-size:54px;line-height:1;color:var(--gold);font-variant-numeric:tabular-nums}
+.decoration-result small{font-size:18px}
+.decoration-result>span{font-size:14px;font-weight:700;color:var(--cream)}
+.beauty-track{height:9px;border-radius:9px;background:#ffffff16;overflow:hidden}
+.beauty-track span{display:block;width:0;height:100%;border-radius:9px;background:linear-gradient(90deg,#9a7350,#e6c77b,#a6d6a5);transition:width .35s}
+.beauty-details{font-size:10px;line-height:1.5;color:#9eb5a6;margin:10px 0 15px}
+.decoration-panel button{min-width:190px}
+@media(max-width:480px){.decoration-result>strong{font-size:48px}.decoration-copy{font-size:11px}}
