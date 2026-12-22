@@ -43,11 +43,38 @@ function orientation(e){
  updateGauge(state.roll);$("horizontalValue").textContent=(state.roll<0?"Balra ":"Jobbra ")+Math.abs(state.roll).toFixed(1)+"°";$("verticalValue").textContent=(state.pitch<0?"Előre ":"Hátra ")+Math.abs(state.pitch).toFixed(1)+"°";
  $("sensorStatus").textContent="◉ DŐLÉSSZENZOR AKTÍV"
 }
+function detectChristmasTree(){
+ // Conservative, on-device visual pre-check. It looks for a vertically continuous,
+ // green, centrally aligned silhouette that widens towards its base.
+ const c=document.createElement("canvas"),w=240,h=300;c.width=w;c.height=h;
+ const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(video,0,0,w,h);
+ const d=x.getImageData(0,0,w,h).data,bands=12,stats=[];
+ for(let b=0;b<bands;b++){
+  const y0=Math.floor(h*(.08+b*.84/bands)),y1=Math.floor(h*(.08+(b+1)*.84/bands));
+  let n=0,minX=w,maxX=0,sumX=0;
+  for(let y=y0;y<y1;y++)for(let xx=24;xx<w-24;xx++){
+   const i=(y*w+xx)*4,R=d[i],G=d[i+1],B=d[i+2];
+   if(G>42&&G>R*1.16&&G>B*1.10&&G-R>9){n++;minX=Math.min(minX,xx);maxX=Math.max(maxX,xx);sumX+=xx}
+  }
+  stats.push({n,width:n?maxX-minX+1:0,cx:n?sumX/n:w/2});
+ }
+ const active=stats.filter(s=>s.n>=Math.max(10,Math.floor(w*.025)));
+ const first=stats.findIndex(s=>s.n>=10),last=stats.map(s=>s.n>=10).lastIndexOf(true);
+ if(active.length<8||first<0||last-first<7)return {ok:false,confidence:0,reason:"Nem látható összefüggő, függőleges fenyősziluett."};
+ const upper=stats.slice(0,4).reduce((a,s)=>a+s.width,0)/4;
+ const lower=stats.slice(8).reduce((a,s)=>a+s.width,0)/4;
+ const centers=active.map(s=>s.cx),centerDrift=Math.max(...centers)-Math.min(...centers);
+ const taper=lower>upper*1.18;
+ const continuity=active.length/bands;
+ const centered=centerDrift<w*.34;
+ const confidence=(continuity*.45)+(taper?.35:0)+(centered?.20:0);
+ return {ok:continuity>=.67&&taper&&centered&&confidence>=.78,confidence,reason:!taper?"A zöld alakzat nem szélesedik fenyőfaszerűen lefelé.":!centered?"A feltételezett fenyő körvonala nem elég egyértelmű.":"Nem elég biztos a karácsonyfa felismerése."};
+}
 function rateDecoration(){
  const w=160,h=160,c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(video,0,0,w,h);const data=x.getImageData(0,0,w,h).data;let colorful=0,bright=0,total=0;const bins=new Set(),q=[0,0,0,0];
- for(let y=8;y<h-8;y+=3)for(let xx=8;xx<w-8;xx+=3){const i=(y*w+xx)*4,R=data[i],G=data[i+1],B=data[i+2],mx=Math.max(R,G,B),mn=Math.min(R,G,B),sat=mx?(mx-mn)/mx:0;total++;if(sat>.34&&mx>65){colorful++;bins.add((R>>6)+":"+(G>>6)+":"+(B>>6));q[(y>=h/2?2:0)+(xx>=w/2?1:0)]++}if((R+G+B)/3>175)bright++}
+ for(let y=8;y<h-8;y+=3)for(let xx=8;xx<w-8;xx+=3){const i=(y*w+xx)*4,R=data[i],G=data[i+1],B=data[i+2],mx=Math.max(R,G,B),mn=Math.min(R,G,B),sat=mx?(mx-mn)/mx:0;total++;if(sat>.34&&mx>65){colorful++;bins.add((R>>6)+":"+ (G>>6)+":"+(B>>6));q[(y>=h/2?2:0)+(xx>=w/2?1:0)]++}if((R+G+B)/3>175)bright++}
  const cr=colorful/total,br=bright/total,cov=q.filter(v=>v>4).length/4,div=Math.min(bins.size/18,1),score=clamp(Math.round(1+9*(.38*Math.min(cr/.22,1)+.22*Math.min(br/.18,1)+.22*cov+.18*div)),1,10);
- const reasons=[];reasons.push(cr>.12?"változatos színek":"visszafogott színvilág");reasons.push(br>.1?"fényes részletek":"kevés világos dísz");reasons.push(cov>.5?"kiegyensúlyozott képi eloszlás":"a színek egyenetlenül oszlanak el");
+ const reasons=[];reasons.push(cr>.12?"változatos színek":"visszafogott színvilág");reasons.push(br>.1?"fényes részletek":"kevés világos dís");reasons.push(cov>.5?"kiegyensúlyozott képi eloszlás":"a színek egyenetlenül oszlanak el");
  state.beauty={score,reason:reasons.join(" · ")};$("beautyScore").textContent=score;$("beautyLabel").textContent=["Visszafogott","Egyszerű","Letisztult","Kedves","Hangulatos","Ünnepi","Látványos","Gazdagon díszített","Ragyogó","Mesés"][score-1];$("beautyDetails").textContent=state.beauty.reason;return state.beauty
 }
 async function drawShareImage(){
@@ -73,7 +100,7 @@ async function drawShareImage(){
 }
 async function capture(){
  if(!video.classList.contains("active")||video.readyState<2){toast("Előbb indítsd el a kamerát.");return}
- try{rateDecoration();const result=await drawShareImage();if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");return}
+ try{const treeCheck=detectChristmasTree();if(!treeCheck.ok){$("beautyScore").textContent="—";$("beautyLabel").textContent="Nem sikerült felismerni a karácsonyfát";$("beautyDetails").textContent=treeCheck.reason+" Igazítsd a fát a kép közepére, és próbáld újra.";toast("Karácsonyfa nem azonosítható biztosan. Kérlek, a fáról készíts képet.");return}rateDecoration();const result=await drawShareImage();if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");return}
  state.resultBlob=result.blob;if(state.resultUrl)URL.revokeObjectURL(state.resultUrl);state.resultUrl=URL.createObjectURL(result.previewBlob);
  preview.src=state.resultUrl;preview.hidden=false;video.classList.remove("active");stopCamera();
  $("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉRTÉKELÉS ELKÉSZÜLT";$("sensorStatus").textContent="◉ KAMERA KIKAPCSOLVA";$("startCamera").disabled=false;$("startCamera").textContent="↻ Kamera újraindítása";
