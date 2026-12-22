@@ -63,10 +63,7 @@ async function drawShareImage(){
  g.strokeStyle="#f0cf69";g.lineWidth=2;g.shadowColor="#f0cf69aa";g.shadowBlur=5;g.beginPath();g.moveTo(photo.x+photoW/2,photo.y+photoH*.12);g.lineTo(photo.x+photoW/2,photo.y+photoH*.88);g.stroke();g.restore();
  g.strokeStyle="#d8b967";g.lineWidth=3;g.beginPath();g.roundRect(photo.x,photo.y,photo.w,photo.h,24);g.stroke();
  g.fillStyle="#102f25";g.beginPath();g.roundRect(24,footerY,1032,246,22);g.fill();
- const logo=new Image();logo.src="assets/fenyoor-emblem.svg";try{await new Promise((resolve,reject)=>{logo.onload=resolve;logo.onerror=reject});g.drawImage(logo,52,footerY+30,92,92)}catch(_){}
- g.fillStyle="#f5edda";g.font="bold 38px system-ui";g.fillText("FENYŐŐR",160,footerY+74);
- g.fillStyle="#c7d5c9";g.font="20px system-ui";g.fillText("KARÁCSONYFA ÉRTÉKELÉS",160,footerY+105);
- g.fillStyle="#e6c77b";g.font="bold 52px system-ui";g.textAlign="right";g.fillText((state.beauty?.score??"—")+"/10",1010,footerY+74);
+ const logo=new Image();logo.src="assets/fenyoor-wordmark.svg";try{await new Promise((resolve,reject)=>{logo.onload=resolve;logo.onerror=reject});g.drawImage(logo,52,footerY+35,390,78)}catch(_){}\n g.fillStyle="#c7d5c9";g.font="20px system-ui";g.fillText("KARÁCSONYFA ÉRTÉKELÉS",55,footerY+130);\n g.fillStyle="#e6c77b";g.font="bold 52px system-ui";g.textAlign="right";g.fillText((state.beauty?.score??"—")+"/10",1010,footerY+74);
  g.textAlign="left";g.fillStyle="#f5edda";g.font="bold 30px system-ui";g.fillText("Dőlés: "+Math.abs(state.roll).toFixed(1)+"°",55,footerY+167);
  g.fillStyle="#c7d5c9";g.font="24px system-ui";g.fillText((state.roll<-.25?"Balra":state.roll>.25?"Jobbra":"Függőleges")+" · "+(state.pitch<-.25?"Előre":state.pitch>.25?"Hátra":""),380,footerY+167);
  g.fillStyle="#b6c8bc";g.font="19px system-ui";g.fillText(state.beauty?.reason??"Játékos, képalapú díszítésértékelés",55,footerY+211);
@@ -74,8 +71,7 @@ async function drawShareImage(){
 }
 async function capture(){
  if(!video.classList.contains("active")||video.readyState<2){toast("Előbb indítsd el a kamerát.");return}
- try{rateDecoration();const blob=await drawShareImage();if(!blob){toast("A kép nem készíthető el.");return}
- state.resultBlob=blob;if(state.resultUrl)URL.revokeObjectURL(state.resultUrl);state.resultUrl=URL.createObjectURL(blob);
+ try{rateDecoration();const result=await drawShareImage();if(!result?.blob||!result?.previewBlob){toast("A kép nem készíthető el.");return}\n state.resultBlob=result.blob;if(state.resultUrl)URL.revokeObjectURL(state.resultUrl);state.resultUrl=URL.createObjectURL(result.previewBlob);
  preview.src=state.resultUrl;preview.hidden=false;video.classList.remove("active");stopCamera();
  $("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉRTÉKELÉS ELKÉSZÜLT";$("sensorStatus").textContent="◉ KAMERA KIKAPCSOLVA";$("startCamera").disabled=false;$("startCamera").textContent="↻ Kamera újraindítása";
  $("cameraHint").textContent="Elkészült a megosztható eredménykép";$("captureResult").disabled=true;$("captureResult").textContent="✓ Értékelés elkészült";$("shareResult").hidden=false;
