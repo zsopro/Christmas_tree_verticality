@@ -40,3 +40,27 @@ A pontosabb mérés következő fejlesztési lépései:
 ## Biztonság és adatkezelés
 
 A kamera stream kizárólag a böngészőben jelenik meg; a prototípus nem tölti fel és nem tárolja a videót. Az alkalmazás csak felhasználói indítás után kér kamera- és mozgásérzékelő-hozzáférést.
+
+
+## FenyőŐr arculat és reszponzív felület
+
+A felület a `assets/fenyoor-emblem.svg` emblémát és az `assets/fenyoor-banner.svg` széles fejlécillusztrációt használja. Ezek a referencia arculat alapján készített, önálló vektoros grafikák.
+
+- **Asztali nézet (801 px felett):** széles fejlécillusztráció, kétoszlopos munkaterület; bal oldalon a nagy kamerakép, jobb oldalon a mérési eredmény panel.
+- **Tablet és mobil (800 px alatt):** egyoszlopos, függőleges elrendezés; a kamera és a mérési vezérlők egymás alatt jelennek meg.
+- **Kis mobil (480 px alatt):** kompakt fejléc, egymás alá rendezett kamera-akciógombok és egyszerűsített mérési kártyák.
+- **Nagyon keskeny kijelző (350 px alatt):** a mérési tengelyek is egymás alá törnek.
+
+A kamera és a mérés JavaScript-funkciói változatlanok maradtak. A reszponzív módosítások a HTML-szerkezetre és a CSS-elrendezésre korlátozódnak.
+
+## Ellenőrzési státusz
+
+- [x] A fejléc- és embléma-SVG fájlok bekerültek a repositoryba.
+- [x] A HTML az új emblémára és fejlécgrafikára hivatkozik.
+- [x] Az asztali és mobil CSS-töréspontok bekerültek.
+- [x] A meglévő kamera- és mérési vezérlők azonosítói megmaradtak.
+- [ ] Valós mobiltelefonos kamerateszt.
+- [ ] Asztali böngészős vizuális ellenőrzés.
+- [ ] Szenzorengedélyezés és mérési folyamat regressziós tesztje.
+
+A forráskód GitHubon ellenőrizhető; a valós eszközös és böngészős megjelenítési tesztet még nem tekintem lefutottnak.
