@@ -28,7 +28,7 @@ GitHub Pages esetén a repository Settings → Pages menüjében a main branch g
 
 ## Fontos műszaki korlátok
 
-Ez az első működőképes kezelőfelületi és mérési prototípus, nem teljes 3D dőlésmérő. A DeviceOrientation gamma/beta értékei böngésző- és eszközfüggők; a jelenlegi implementáció a képernyő tájolása alapján közelíti a roll komponenst. A képsíkra merőleges (előre/hátra) dőlés külön, 90 fokkal elfordított mérési menetet igényel. A második tengely automatikus értéke egyelőre nincs bekötve.
+Ez az első működőképes kezelőfelületi és mérési prototípus, nem teljes 3D dőlésmérő. A DeviceOrientation gamma/beta értékei böngésző- és eszközfüggők; a jelenlegi implementáció a képernyő tájolása alapján közelíti a roll komponenst. A DeviceOrientation beta/gamma értékeiből a kód gravitációs irányvektort becsül, majd a képernyő elfordulásával a képernyő koordinátarendszerébe transzformálja. Mindkét tengely kijelzése élő szenzoradatból történik. Ez eszközfüggő becslés, fizikai kalibráció nélkül nem hitelesített mérőeszköz.
 
 A pontosabb mérés következő fejlesztési lépései:
 - DeviceMotion gravitációs vektor és képernyőorientáció egységes koordinátarendszerbe transzformálása.
