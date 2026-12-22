@@ -77,7 +77,7 @@ async function capture(){
  try{rateDecoration();const blob=await drawShareImage();if(!blob){toast("A kép nem készíthető el.");return}
  state.resultBlob=blob;if(state.resultUrl)URL.revokeObjectURL(state.resultUrl);state.resultUrl=URL.createObjectURL(blob);
  preview.src=state.resultUrl;preview.hidden=false;video.classList.remove("active");stopCamera();
- $("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉRTÉKELÉS ELKÉSZÜLT";$("sensorStatus").textContent="◉ KAMERA KIKAPCSOLVA";
+ $("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉRTÉKELÉS ELKÉSZÜLT";$("sensorStatus").textContent="◉ KAMERA KIKAPCSOLVA";$("startCamera").disabled=false;$("startCamera").textContent="↻ Kamera újraindítása";
  $("cameraHint").textContent="Elkészült a megosztható eredménykép";$("captureResult").disabled=true;$("captureResult").textContent="✓ Értékelés elkészült";$("shareResult").hidden=false;
  window.removeEventListener("deviceorientation",orientation,true);state.sensor=false;
  }catch(e){toast("A rögzítés nem sikerült: "+e.message)}
