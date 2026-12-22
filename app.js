@@ -2,7 +2,7 @@
 "use strict";
 const $=id=>document.getElementById(id),video=$("camera"),canvas=$("overlay"),ctx=canvas.getContext("2d");
 const labels=["ALJ","KÖZÉP","TETŐ"];
-const state={stream:null,facing:"environment",sensor:false,roll:0,pitch:0,points:[],saved:null,timer:null};
+const state={stream:null,facing:"environment",sensor:false,roll:0,pitch:0,rawRoll:null,rawPitch:null,zeroRoll:null,zeroPitch:null,lastSensorAt:0,stableSamples:[],timer:null,points:[],saved:null};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function toast(s){const e=$("toast");e.textContent=s;e.classList.add("show");clearTimeout(state.timer);state.timer=setTimeout(()=>e.classList.remove("show"),3000)}
 function size(){const r=canvas.getBoundingClientRect();return{w:r.width,h:r.height}}
@@ -25,15 +25,53 @@ async function startCamera(){
  stopCamera();try{state.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:state.facing},width:{ideal:1920},height:{ideal:1080}}});video.srcObject=state.stream;await video.play();video.classList.add("active");$("cameraPlaceholder").hidden=true;$("cameraStatus").textContent="ÉLŐ KAMERA";$("cameraHint").textContent="Jelöld ki a törzs alját, közepét, majd tetejét";$("startCamera").textContent="✓ Kamera aktív";$("startCamera").disabled=true;resize()}catch(e){toast("A kamera nem indítható: "+e.message)}
 }
 function stopCamera(){if(state.stream)state.stream.getTracks().forEach(t=>t.stop());state.stream=null;video.srcObject=null;video.classList.remove("active");$("cameraPlaceholder").hidden=false;$("cameraStatus").textContent="KAMERA KÉSZ";$("startCamera").disabled=false;$("startCamera").innerHTML="<span>▣</span> Kamera indítása"}
+function wrapAngle(v){return ((v+180)%360+360)%360-180}
+function smoothAngle(previous,next,alpha){if(previous===null)return next;return wrapAngle(previous+wrapAngle(next-previous)*alpha)}
 function orientation(e){
  if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
  const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180,a=(screen.orientation?.angle??window.orientation??0)*Math.PI/180;
  const gx=-Math.sin(g),gy=Math.sin(b)*Math.cos(g),gz=Math.cos(b)*Math.cos(g);
  const sx=gx*Math.cos(a)+gy*Math.sin(a),sy=-gx*Math.sin(a)+gy*Math.cos(a);
- state.roll=Math.atan2(sx,sy)*180/Math.PI;state.pitch=Math.atan2(gz,Math.hypot(sx,sy))*180/Math.PI;
- $("sensorStatus").textContent="◉ Dőlésérzékelő aktív";
- $("horizontalValue").textContent=(state.roll<0?"Balra ":"Jobbra ")+Math.abs(state.roll).toFixed(1)+"°";
- $("verticalValue").textContent=(state.pitch<0?"Előre ":"Hátra ")+Math.abs(state.pitch).toFixed(1)+"°";draw()
+ const rawRoll=Math.atan2(sx,sy)*180/Math.PI;
+ const rawPitch=Math.atan2(gz,Math.hypot(sx,sy))*180/Math.PI;
+ const now=performance.now(),dt=state.lastSensorAt?Math.min((now-state.lastSensorAt)/1000,.25):.1;state.lastSensorAt=now;
+ // Időállandós EMA-szűrés: a kézremegés gyors komponenseit tompítja.
+ const alpha=1-Math.exp(-dt/.48);
+ state.rawRoll=smoothAngle(state.rawRoll,rawRoll,alpha);
+ state.rawPitch=smoothAngle(state.rawPitch,rawPitch,alpha);
+ state.stableSamples.push({t:now,r:state.rawRoll,p:state.rawPitch});
+ state.stableSamples=state.stableSamples.filter(s=>now-s.t<1200);
+ if(state.zeroRoll===null||state.zeroPitch===null){
+  $("sensorStatus").textContent="◉ Érzékelő aktív · kalibrálás szükséges";
+  $("horizontalValue").textContent="Kalibrálás szükséges";$("verticalValue").textContent="Kalibrálás szükséges";
+  return;
+ }
+ let roll=wrapAngle(state.rawRoll-state.zeroRoll),pitch=wrapAngle(state.rawPitch-state.zeroPitch);
+ // Kis amplitúdójú maradék szenzorzaj elnyomása.
+ if(Math.abs(roll)<.25)roll=0;if(Math.abs(pitch)<.25)pitch=0;
+ state.roll=roll;state.pitch=pitch;
+ const rs=state.stableSamples.map(s=>wrapAngle(s.r-state.rawRoll));
+ const ps=state.stableSamples.map(s=>s.p-state.rawPitch);
+ const spread=Math.max(Math.max(...rs)-Math.min(...rs),Math.max(...ps)-Math.min(...ps));
+ const stable=state.stableSamples.length>=6&&spread<.9;
+ $("sensorStatus").textContent=stable?"◉ Érzékelő aktív · stabil":"◉ Érzékelő aktív · bemozdulás";
+ $("horizontalValue").textContent=(roll<0?"Balra ":"Jobbra ")+Math.abs(roll).toFixed(1)+"°";
+ $("verticalValue").textContent=(pitch<0?"Előre ":"Hátra ")+Math.abs(pitch).toFixed(1)+"°";
+ draw()
+}
+function calibrateSensors(){
+ if(!state.sensor||state.rawRoll===null||state.rawPitch===null){toast("Előbb engedélyezd a dőlésérzékelőt.");return}
+ const now=performance.now(),samples=state.stableSamples.filter(s=>now-s.t<900);
+ if(samples.length<5){toast("Tartsd mozdulatlanul a telefont, majd próbáld újra.");return}
+ const meanAngle=arr=>Math.atan2(arr.reduce((s,v)=>s+Math.sin(v*Math.PI/180),0),arr.reduce((s,v)=>s+Math.cos(v*Math.PI/180),0))*180/Math.PI;
+ const rr=meanAngle(samples.map(s=>s.r)),pp=samples.reduce((s,v)=>s+v.p,0)/samples.length;
+ const dev=Math.max(...samples.map(s=>Math.abs(wrapAngle(s.r-rr))),...samples.map(s=>Math.abs(s.p-pp)));
+ if(dev>1.2){toast("A telefon még mozog. Tartsd stabilan legalább egy másodpercig.");return}
+ state.zeroRoll=rr;state.zeroPitch=pp;state.roll=0;state.pitch=0;
+ $("sensorStatus").textContent="◉ Kalibrálva · stabil";
+ $("horizontalValue").textContent="0.0°";$("verticalValue").textContent="0.0°";
+ $("calibrateSensors").textContent="✓ Újrakalibrálás";
+ draw();toast("Nullpont rögzítve. A telefont a mérés alatt tartsd függőlegesen.")
 }
 async function sensors(){
  try{if(typeof DeviceOrientationEvent==="undefined"){toast("Ezen az eszközön nem érhető el a dőlésérzékelő.");return}
@@ -80,7 +118,7 @@ function rateDecoration(){
  $("beautyDetails").textContent="Színváltozatosság: "+Math.round(colorRatio*100)+"% · fényes képrészletek: "+Math.round(brightRatio*100)+"% · színeloszlás: "+Math.round(coverage*100)+"%. Játékos képelemzési becslés, nem emberi ízlésítélet.";
  }catch(e){toast("A díszítés képe most nem értékelhető: "+e.message)}
 }
-$("startCamera").addEventListener("click",startCamera);$("enableSensors").addEventListener("click",sensors);
+$("startCamera").addEventListener("click",startCamera);$("enableSensors").addEventListener("click",sensors);$("calibrateSensors").addEventListener("click",calibrateSensors);
 $("flipCamera").addEventListener("click",async()=>{state.facing=state.facing==="environment"?"user":"environment";if(state.stream)await startCamera();else toast("A kamera a következő indításkor vált.")});
 $("resetPoints").addEventListener("click",resetPoints);
 $("saveResult").addEventListener("click",()=>{if(!state.saved){toast("Előbb végezz el egy mérést.");return}const s="Karácsonyfa dőlése: "+state.saved.angle.toFixed(1)+"° ("+state.saved.direction+"), középeltérés: "+state.saved.bend.toFixed(1)+" px";if(navigator.share)navigator.share({title:"FenyőŐr mérés",text:s}).catch(()=>{});else if(navigator.clipboard?.writeText)navigator.clipboard.writeText(s).then(()=>toast("Eredmény a vágólapra került."));else toast(s)});
