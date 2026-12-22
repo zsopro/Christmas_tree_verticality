@@ -55,14 +55,14 @@ function rateDecoration(){
  const reasons=[];reasons.push(cr>.12?"változatos színek":"visszafogott színvilág");reasons.push(br>.1?"fényes részletek":"kevés világos dísz");reasons.push(cov>.5?"kiegyensúlyozott képi eloszlás":"a színek egyenetlenül oszlanak el");
  state.beauty={score,reason:reasons.join(" · ")};$("beautyScore").textContent=score;$("beautyLabel").textContent=["Visszafogott","Egyszerű","Letisztult","Kedves","Hangulatos","Ünnepi","Látványos","Gazdagon díszített","Ragyogó","Mesés"][score-1];$("beautyDetails").textContent=state.beauty.reason;return state.beauty
 }
-function drawShareImage(){
+async function drawShareImage(){
  const out=document.createElement("canvas");out.width=1080;out.height=1350;const g=out.getContext("2d");
  g.fillStyle="#08251d";g.fillRect(0,0,1080,1350);
  const photoY=90,photoH=850,photoW=980;g.save();g.beginPath();g.roundRect(50,photoY,photoW,photoH,30);g.clip();
  const vw=video.videoWidth,vh=video.videoHeight,scale=Math.max(photoW/vw,photoH/vh),sw=photoW/scale,sh=photoH/scale;g.drawImage(video,(vw-sw)/2,(vh-sh)/2,sw,sh,50,photoY,photoW,photoH);g.restore();
  g.strokeStyle="#e6c77b";g.lineWidth=5;g.beginPath();g.roundRect(50,photoY,photoW,photoH,30);g.stroke();
  const pts=state.points;if(pts.length===3){const rect=canvas.getBoundingClientRect(),sx=photoW/rect.width,sy=photoH/rect.height;g.strokeStyle="#a6e6b4";g.lineWidth=7;g.beginPath();g.moveTo(50+pts[0].x*sx,photoY+pts[0].y*sy);g.lineTo(50+pts[1].x*sx,photoY+pts[1].y*sy);g.lineTo(50+pts[2].x*sx,photoY+pts[2].y*sy);g.stroke()}
- g.fillStyle="#f7f1df";g.font="bold 54px system-ui";g.fillText("FENYŐŐR",55,65);g.fillStyle="#e6c77b";g.font="bold 32px system-ui";g.fillText("KARÁCSONYFA-MINŐSÍTÉS",55,1010);
+ const logo=new Image();logo.src="assets/fenyoor-emblem.svg";try{await new Promise((resolve,reject)=>{logo.onload=resolve;logo.onerror=reject}) ;g.drawImage(logo,55,25,70,70)}catch(_){}g.fillStyle="#f7f1df";g.font="bold 54px system-ui";g.fillText("FENYŐŐR",145,65);g.fillStyle="#e6c77b";g.font="bold 32px system-ui";g.fillText("KARÁCSONYFA-MINŐSÍTÉS",55,1010);
  g.fillStyle="#f7f1df";g.font="bold 100px system-ui";g.fillText(state.result?state.result.angle.toFixed(1)+"°":"—",60,1140);
  g.font="bold 38px system-ui";g.fillText(state.result?state.result.direction+" dőlés":"Dőlés nem mérhető",420,1120);
  g.fillStyle="#e6c77b";g.font="bold 88px system-ui";g.fillText((state.beauty?.score??"—")+"/10",60,1260);
@@ -73,7 +73,7 @@ function drawShareImage(){
 }
 async function capture(){
  if(!video.classList.contains("active")||video.readyState<2){toast("Előbb indítsd el a kamerát.");return}
- try{if(!state.beauty)rateDecoration();if(state.points.length!==3){toast("A kép előtt jelöld ki a törzs alját, közepét és tetejét.");return}
+ try{rateDecoration();if(state.points.length!==3){toast("A kép előtt jelöld ki a törzs alját, közepét és tetejét.");return}
  const blob=await drawShareImage();if(!blob){toast("A kép nem készíthető el.");return}
  const file=new File([blob],"fenyoor-eredmeny.png",{type:"image/png"});
  if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"FenyőŐr – karácsonyfa értékelés",text:"A mi karácsonyfánk FenyőŐr értékelése."});}
