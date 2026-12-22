@@ -44,31 +44,48 @@ function orientation(e){
  $("sensorStatus").textContent="◉ DŐLÉSSZENZOR AKTÍV"
 }
 function detectChristmasTree(){
- // Conservative, on-device visual pre-check. It looks for a vertically continuous,
- // green, centrally aligned silhouette that widens towards its base.
- const c=document.createElement("canvas"),w=240,h=300;c.width=w;c.height=h;
- const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(video,0,0,w,h);
- const d=x.getImageData(0,0,w,h).data,bands=12,stats=[];
- for(let b=0;b<bands;b++){
-  const y0=Math.floor(h*(.08+b*.84/bands)),y1=Math.floor(h*(.08+(b+1)*.84/bands));
-  let n=0,minX=w,maxX=0,sumX=0;
-  for(let y=y0;y<y1;y++)for(let xx=24;xx<w-24;xx++){
-   const i=(y*w+xx)*4,R=d[i],G=d[i+1],B=d[i+2];
-   if(G>42&&G>R*1.16&&G>B*1.10&&G-R>9){n++;minX=Math.min(minX,xx);maxX=Math.max(maxX,xx);sumX+=xx}
-  }
-  stats.push({n,width:n?maxX-minX+1:0,cx:n?sumX/n:w/2});
+ // Shape-first local heuristic: dense foliage must form one tall, centered,
+ // upward-tapering silhouette. Green pixels alone are never sufficient.
+ const W=240,H=300,canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});
+ const sw=video.videoWidth,sh=video.videoHeight;if(!sw||!sh)return {ok:false,reason:"A kamerakép még nem olvasható."};
+ // Match the visible portrait preview and its current digital zoom, without stretching.
+ const target=W/H,source=sw/sh;let cw=sw,ch=sh;
+ if(source>target)cw=sh*target;else ch=sw/target;
+ cw/=state.zoom;ch/=state.zoom;
+ const sx=(sw-cw)/2,sy=(sh-ch)/2;
+ ctx.drawImage(video,sx,sy,cw,ch,0,0,W,H);
+ const pixels=ctx.getImageData(0,0,W,H).data,mask=new Uint8Array(W*H);
+ let totalGreen=0,minX=W,maxX=0,minY=H,maxY=0;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const i=(y*W+x)*4,R=pixels[i],G=pixels[i+1],B=pixels[i+2];
+  // Evergreen foliage: hue-biased green, including darker needles.
+  const green=G>34&&G>R*1.13&&G>B*1.07&&(G-R)>7;
+  if(green){mask[y*W+x]=1;totalGreen++;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}
  }
- const active=stats.filter(s=>s.n>=Math.max(10,Math.floor(w*.025)));
- const first=stats.findIndex(s=>s.n>=10),last=stats.map(s=>s.n>=10).lastIndexOf(true);
- if(active.length<8||first<0||last-first<7)return {ok:false,confidence:0,reason:"Nem látható összefüggő, függőleges fenyősziluett."};
- const upper=stats.slice(0,4).reduce((a,s)=>a+s.width,0)/4;
- const lower=stats.slice(8).reduce((a,s)=>a+s.width,0)/4;
- const centers=active.map(s=>s.cx),centerDrift=Math.max(...centers)-Math.min(...centers);
- const taper=lower>upper*1.18;
- const continuity=active.length/bands;
- const centered=centerDrift<w*.34;
- const confidence=(continuity*.45)+(taper?.35:0)+(centered?.20:0);
- return {ok:continuity>=.67&&taper&&centered&&confidence>=.78,confidence,reason:!taper?"A zöld alakzat nem szélesedik fenyőfaszerűen lefelé.":!centered?"A feltételezett fenyő körvonala nem elég egyértelmű.":"Nem elég biztos a karácsonyfa felismerése."};
+ if(totalGreen<1800)return {ok:false,reason:"Nem található elegendő, összefüggő fenyőzöld lombfelület."};
+ // Count foliage by horizontal bands; tree foliage should be dense through most
+ // of its height and become progressively wider towards the bottom.
+ const bands=12,stats=[];
+ for(let b=0;b<bands;b++){
+  const y0=Math.floor(H*(.08+b*.075)),y1=Math.floor(H*(.08+(b+1)*.075));
+  let n=0,xmin=W,xmax=0,sum=0;
+  for(let y=y0;y<y1;y++)for(let x=12;x<W-12;x++)if(mask[y*W+x]){n++;xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);sum+=x}
+  stats.push({n,width:n?xmax-xmin+1:0,cx:n?sum/n:W/2});
+ }
+ const threshold=115,active=stats.filter(s=>s.n>=threshold),first=stats.findIndex(s=>s.n>=threshold),last=stats.map(s=>s.n>=threshold).lastIndexOf(true);
+ if(active.length<9||first<0||last-first<8)return {ok:false,reason:"Nem rajzolódik ki kellően magas és folytonos fenyőkorona."};
+ const top=stats.slice(0,4).reduce((a,s)=>a+s.width,0)/4;
+ const bottom=stats.slice(8).reduce((a,s)=>a+s.width,0)/4;
+ const density=totalGreen/(W*H),centers=active.map(s=>s.cx),center=(minX+maxX)/2;
+ const centerOffset=Math.abs(center-W/2);
+ const taper=bottom>top*1.35;
+ const centered=centerOffset<W*.20;
+ const dense=density>.075;
+ const bandDensity=active.reduce((a,s)=>a+s.n,0)/active.length;
+ const confidence=(active.length/bands)*.35+(taper?.25:0)+(centered?.15:0)+(dense?.15:0)+(bandDensity>220?.10:0);
+ const ok=active.length>=9&&taper&&centered&&dense&&bandDensity>150&&confidence>=.88;
+ return {ok,confidence,reason:!dense?"A zöld képrészletek túl ritkák ahhoz, hogy fenyőkoronát alkossanak.":!taper?"A lombfelület nem mutat felfelé csúcsosodó, lefelé szélesedő faformát.":!centered?"A feltételezett faalak nem a kép közepén helyezkedik el.":"A karácsonyfa alakja nem ismerhető fel kellő biztonsággal."};
 }
 function rateDecoration(){
  const w=160,h=160,c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(video,0,0,w,h);const data=x.getImageData(0,0,w,h).data;let colorful=0,bright=0,total=0;const bins=new Set(),q=[0,0,0,0];
